@@ -1,8 +1,15 @@
 // Service Worker - Casio Study Desk PWA (100% Offline Ready)
-const CACHE_NAME = 'mathgear-pwa-v1.8';
+const CACHE_NAME = 'mathgear-pwa-v2.0';
 const OFFLINE_ASSETS = [
   './',
   './index.html',
+  './css/style.css',
+  './js/config.js',
+  './js/engine.js',
+  './js/keypad.js',
+  './js/snapshot.js',
+  './js/pip.js',
+  './js/ui.js',
   './manifest.json',
   './sw.js',
   './favicon.ico',
