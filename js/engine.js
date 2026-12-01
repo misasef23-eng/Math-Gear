@@ -23,17 +23,30 @@ function factorialNum(n) {
 }
 
 function nCrNum(n, r) {
+  if (!isFinite(n) || !isFinite(r)) return NaN;
   n = Math.round(n);
   r = Math.round(r);
-  if (r < 0 || r > n) return 0;
-  return Math.round(factorialNum(n) / (factorialNum(r) * factorialNum(n - r)));
+  if (n < 0 || r < 0 || r > n) return 0;
+  const k = Math.min(r, n - r);
+  let res = 1;
+  for (let i = 1; i <= k; i++) {
+    res = (res * (n - k + i)) / i;
+    if (!isFinite(res) || res >= 1e100) return NaN;
+  }
+  return res < 1e15 ? Math.round(res) : res;
 }
 
 function nPrNum(n, r) {
+  if (!isFinite(n) || !isFinite(r)) return NaN;
   n = Math.round(n);
   r = Math.round(r);
-  if (r < 0 || r > n) return 0;
-  return Math.round(factorialNum(n) / factorialNum(n - r));
+  if (n < 0 || r < 0 || r > n) return 0;
+  let res = 1;
+  for (let i = 0; i < r; i++) {
+    res *= (n - i);
+    if (!isFinite(res) || res >= 1e100) return NaN;
+  }
+  return res;
 }
 
 // Chuyển số thực sang phân số tối giản p/q (Continued Fractions)
@@ -325,6 +338,155 @@ function resolveTemplatesForEval(exprStr, env) {
 }
 
 // Đánh giá biểu thức toán học tự nhiên của Casio (100% Offline)
+function safeEvalMathExpr(exprStr, scope = {}) {
+  const tokens = [];
+  let i = 0;
+  const n = exprStr.length;
+  while (i < n) {
+    const ch = exprStr[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (/[0-9.]/.test(ch)) {
+      let start = i;
+      while (i < n && /[0-9.]/.test(exprStr[i])) i++;
+      if (i < n && (exprStr[i] === "e" || exprStr[i] === "E") && (i + 1 < n && /[0-9+-]/.test(exprStr[i + 1]))) {
+        i++;
+        if (i < n && (exprStr[i] === "+" || exprStr[i] === "-")) i++;
+        if (i >= n || !/[0-9]/.test(exprStr[i])) throw new Error("Bad sci");
+        while (i < n && /[0-9]/.test(exprStr[i])) i++;
+      }
+      const num = Number(exprStr.slice(start, i));
+      if (Number.isNaN(num)) throw new Error("Bad num");
+      tokens.push({ type: "num", val: num });
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      let start = i;
+      while (i < n && /[A-Za-z0-9_.]/.test(exprStr[i])) i++;
+      tokens.push({ type: "id", val: exprStr.slice(start, i) });
+      continue;
+    }
+    if (ch === "*" && exprStr[i + 1] === "*") {
+      tokens.push({ type: "op", val: "**" });
+      i += 2;
+      continue;
+    }
+    if ("+-*/%(),".includes(ch)) {
+      tokens.push({ type: ch === "(" || ch === ")" || ch === "," ? ch : "op", val: ch });
+      i++;
+      continue;
+    }
+    throw new Error("Unexpected char: " + ch);
+  }
+
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const next = () => tokens[pos++];
+
+  function resolveId(name) {
+    if (name === "NaN") return NaN;
+    if (name === "Infinity") return Infinity;
+    if (name.startsWith("Math.")) {
+      const prop = name.slice(5);
+      if (Object.prototype.hasOwnProperty.call(Math, prop)) return Math[prop];
+      throw new Error("Blocked Math prop");
+    }
+    if (Object.prototype.hasOwnProperty.call(scope, name)) return scope[name];
+    throw new Error("Unknown id: " + name);
+  }
+
+  function parseAdd() {
+    let left = parseMul();
+    while (peek() && peek().type === "op" && (peek().val === "+" || peek().val === "-")) {
+      const op = next().val;
+      const right = parseMul();
+      if (right.isPct) {
+        const delta = left.val * right.val;
+        left = { val: op === "+" ? left.val + delta : left.val - delta, isPct: false };
+      } else {
+        left = { val: op === "+" ? left.val + right.val : left.val - right.val, isPct: false };
+      }
+    }
+    return left;
+  }
+
+  function parseMul() {
+    let left = parsePow();
+    while (peek() && peek().type === "op" && (peek().val === "*" || peek().val === "/")) {
+      const op = next().val;
+      const right = parsePow();
+      left = { val: op === "*" ? left.val * right.val : left.val / right.val, isPct: false };
+    }
+    return left;
+  }
+
+  function parsePow() {
+    const base = parseUnary();
+    if (peek() && peek().type === "op" && peek().val === "**") {
+      next();
+      const exp = parsePow();
+      return { val: Math.pow(base.val, exp.val), isPct: false };
+    }
+    return base;
+  }
+
+  function parseUnary() {
+    if (peek() && peek().type === "op" && (peek().val === "+" || peek().val === "-")) {
+      const op = next().val;
+      const v = parseUnary();
+      return { val: op === "-" ? -v.val : v.val, isPct: v.isPct };
+    }
+    return parsePostfix();
+  }
+
+  function parsePostfix() {
+    let node = parsePrimary();
+    while (peek() && peek().type === "op" && peek().val === "%") {
+      next();
+      node = { val: node.val * 0.01, isPct: true };
+    }
+    return node;
+  }
+
+  function parsePrimary() {
+    const t = peek();
+    if (!t) throw new Error("Unexpected EOF");
+    if (t.type === "num") { next(); return { val: t.val, isPct: false }; }
+    if (t.type === "(") {
+      next();
+      const inner = parseAdd();
+      if (!peek() || peek().type !== ")") throw new Error("Missing )");
+      next();
+      return { val: inner.val, isPct: false };
+    }
+    if (t.type === "id") {
+      next();
+      const target = resolveId(t.val);
+      if (peek() && peek().type === "(") {
+        if (typeof target !== "function") throw new Error("Not a function");
+        next();
+        const args = [];
+        if (peek() && peek().type !== ")") {
+          while (true) {
+            args.push(parseAdd().val);
+            if (peek() && peek().type === ",") { next(); continue; }
+            break;
+          }
+        }
+        if (!peek() || peek().type !== ")") throw new Error("Missing )");
+        next();
+        return { val: Number(target(...args)), isPct: false };
+      }
+      if (typeof target === "function") throw new Error("Missing (");
+      return { val: Number(target), isPct: false };
+    }
+    throw new Error("Bad token");
+  }
+
+  const result = parseAdd();
+  if (pos !== tokens.length) throw new Error("Trailing tokens");
+  return Number(result.val);
+}
+
 function evaluateCasioExpression(rawExpr, customVars = {}) {
   if (!rawExpr || !rawExpr.trim()) return { val: 0, remainder: "" };
   let s = rawExpr.trim();
@@ -438,8 +600,7 @@ function evaluateCasioExpression(rawExpr, customVars = {}) {
     .replace(/abs\(/g, "Math.abs(")
     .replace(/([0-9]+)\s*C\s*([0-9]+)/g, "__nCr($1,$2)")
     .replace(/([0-9]+)\s*P\s*([0-9]+)/g, "__nPr($1,$2)")
-    .replace(/([0-9]+)!/g, "__fact($1)")
-    .replace(/%/g, "*0.01");
+    .replace(/([0-9]+)!/g, "__fact($1)");
 
   // Chuyển dấu phẩy thập phân kiểu VN (1,5 -> 1.5) ngoài các hàm nhiều tham số
   {
@@ -521,8 +682,20 @@ function evaluateCasioExpression(rawExpr, customVars = {}) {
       const r = Math.pow(a, b);
       return !isFinite(r) || Math.abs(r) >= 1e100 ? NaN : r;
     },
-    __sin: (v) => { const r = Math.sin(toRad(v)); return Math.abs(r) < 1e-12 ? 0 : r; },
-    __cos: (v) => { const r = Math.cos(toRad(v)); return Math.abs(r) < 1e-12 ? 0 : r; },
+    __sin: (v) => {
+      if (state.angleUnit === "D") {
+        const mod = ((v % 180) + 180) % 180;
+        if (mod === 0) return 0;
+      }
+      return Math.sin(toRad(v));
+    },
+    __cos: (v) => {
+      if (state.angleUnit === "D") {
+        const mod = ((v % 180) + 180) % 180;
+        if (Math.abs(mod - 90) < 1e-12) return 0;
+      }
+      return Math.cos(toRad(v));
+    },
     __tan: (v) => {
       if (state.angleUnit === "D") {
         const mod = ((v % 180) + 180) % 180;
@@ -556,13 +729,9 @@ function evaluateCasioExpression(rawExpr, customVars = {}) {
   };
 
   try {
-    const fn = new Function(
-      ...Object.keys(helpers),
-      `"use strict"; return (${s});`
-    );
-    const rawVal = Number(fn(...Object.values(helpers)));
+    const rawVal = safeEvalMathExpr(s, helpers);
     if (!isFinite(rawVal) || Math.abs(rawVal) >= 1e100) return { val: NaN, remainder: "" };
-    const val = Number(rawVal.toPrecision(12));
+    const val = Number(rawVal.toPrecision(15));
     return { val, remainder: "" };
   } catch (err) {
     return { val: NaN, remainder: "" };
@@ -919,9 +1088,9 @@ function evaluateSheetFormula(rawStr, resolveCell) {
     return `(${cell.val})`;
   });
 
-  expr = expr.replace(/\^/g, "**");
+  expr = expr.replace(/,/g, ".").replace(/\^/g, "**");
   try {
-    const res = Number(new Function(`"use strict"; return (${expr});`)());
+    const res = safeEvalMathExpr(expr);
     if (!isFinite(res)) return { val: NaN, display: "ERROR" };
     return { val: res, display: Number(res.toPrecision(7)).toString() };
   } catch (e) {

@@ -26,7 +26,7 @@ Truy cập trực tiếp bản chạy web tại: [**https://misasef23-eng.github
 
 * **Tách cửa sổ nổi tự co giãn & Chế độ tối giản cho giảng dạy online:**
 
-  * **Tách cửa sổ (`Document PiP` / Cửa sổ rời):** Tự động co giãn vừa khít 100% thân máy tính trên mọi kích thước màn hình, đặt nổi đè lên PowerPoint, đề thi PDF hay Zoom/Google Meet mà vẫn đồng bộ phím bấm trực tiếp với trang chính.
+  * **Tách cửa sổ (`Document PiP` / Cửa sổ rời):** Tự động co giãn vừa khít 100% thân máy tính trên mọi kích thước màn hình (kể cả MacBook 11–13 inch), đặt nổi đè lên PowerPoint, đề thi PDF hay Zoom/Google Meet mà vẫn đồng bộ phím bấm trực tiếp với trang chính.
 
   * **Chế độ tối giản & Chuỗi phím trực quan:** Ẩn toàn bộ bảng phụ để tập trung bấm máy, đi kèm thanh hiển thị chuỗi phím đã bấm và thẻ theo dõi biến (`Ans, x, y, A–C, M`) đặt gọn bên ngoài thân máy.
 
