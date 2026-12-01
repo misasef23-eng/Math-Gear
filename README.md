@@ -38,11 +38,24 @@ Truy cập trực tiếp bản chạy web tại: [**https://misasef23-eng.github
 
 ```
 Math-Gear/
-├── index.html          # Ứng dụng chính (HTML, CSS, Math Engine Offline, cấu hình Affiliate & QR)
+├── index.html          # Khung giao diện HTML & thẻ CSP (nạp css/ và js/)
+├── css/
+│   └── style.css       # Toàn bộ giao diện máy tính, chế độ Sáng/Tối & bảng tính
+├── js/
+│   ├── config.js       # Cấu hình Affiliate, state, layout bàn phím fx-580/fx-880
+│   ├── engine.js       # Bộ giải toán an toàn (không eval), SOLVE & engine bảng tính
+│   ├── keypad.js       # Xử lý bấm phím, chế độ CALC, RESET, MENU & Spreadsheet
+│   ├── snapshot.js     # Chụp các bước, mã QR & xuất PNG/PDF/Clipboard offline
+│   ├── pip.js          # Cửa sổ nổi PiP/Popout & phím tắt bàn phím vật lý
+│   └── ui.js           # Render màn hình LCD, bàn phím, modal & khởi tạo PWA
 ├── manifest.json       # Cấu hình cài đặt PWA (Add to Home Screen)
-├── sw.js               # Service Worker lưu đệm chạy 100% Offline
+├── sw.js               # Service Worker lưu đệm chạy 100% Offline (v2.4)
 ├── assets/
-│   └── donate-qr.jpg   # Mã VietQR ủng hộ duy trì dự án & hỗ trợ học sinh khó khăn
+│   ├── demo-desktop.jpg
+│   ├── demo-calculator.jpg
+│   ├── donate-qr.jpg   # Mã VietQR ủng hộ duy trì dự án & hỗ trợ học sinh khó khăn
+│   └── favicon.png
+├── LICENSE             # Giấy phép mã nguồn mở MIT
 └── README.md           # Tài liệu giới thiệu & hướng dẫn
 
 
@@ -70,7 +83,7 @@ Truy cập `http://localhost:8080` để trải nghiệm đầy đủ tính năn
 
 ### 3. Cập nhật liên kết Affiliate (Shopee / TikTok Shop)
 
-Mở `index.html`, tìm khối `const AFFILIATE_CONFIG = { ... }` ngay đầu thẻ `<script>` và thay đường dẫn trong `shopeeUrl` hoặc `tiktokUrl` (để chuỗi rỗng `""` nếu muốn ẩn nút mua tương ứng).
+Mở `js/config.js`, tìm khối `const AFFILIATE_CONFIG = { ... }` và thay đường dẫn trong `shopeeUrl` hoặc `tiktokUrl` (để chuỗi rỗng `""` nếu muốn ẩn nút mua tương ứng).
 
 ## 🔐 Minh bạch và an toàn cùng MathGear
 
